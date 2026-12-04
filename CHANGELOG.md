@@ -1,313 +1,521 @@
 # Changelog
 
-All notable changes to this project will be documented in this file.
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
----
+All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
-### Removed
-
-- Email sending. The AKILIMO API now emails the PDF advice from the reports it stores (`returnPdf`), so this service no longer sends mail: `sendEmailReport()` and the smtp/mailtrap/mailgun senders, the `mailR` package and its Java requirement, the `EMAIL_*`, `MAILTRAP_*` and `MAILGUN_*` settings, `tests/test_email.R` and the email subject and body labels are gone. The `email` field of a request is accepted and ignored. `R/email.R` is now `R/generate_pdfs.R` (it only built PDFs). Deploy the API change first: until it is live, a request with `email: true` is no longer emailed by either service.
-
-### Added
-- `returnPdf` request field: a successful `/compute` answer then carries the generated PDFs as `reports` (name, content type, base64), so the AKILIMO API can store them and give its callers a download link
-- `requestId` request field: printed in every page's footer as the report's reference, next to the date, the model version and page numbers, and as a small QR code in the footer (only the id is encoded; new dependency `qrcode`, left out when the package is missing)
-- PDFs: an "In short" line at the top of the fertilizer report (bags to buy, cost, expected gain) and a short "What this advice is based on" note (risk attitude, where the roots are sold, which prices) on every report
-- PDFs: document properties (title, author, language, description, creation date) and accessible tagged PDFs (WeasyPrint `--pdf-variant=pdf/ua-1`, with a plain PDF as fallback)
-- `tests/test_pdf_template.R` (tinytest, run in CI): labels, units and the rows shown or left out
-
-### Fixed
-- FR/IC recommendation text named only the first fertilizer ("82 kg of Urea") when several were recommended: `tr()` fills a placeholder with `gsub()`, which uses only the first value of a vector; each line is now translated on its own (`fert_rate_lines()`), with farmer-readable names ("NPK15:15:15")
-- PP advice failed with "Missing translation key 'decr'" whenever only the cost changed: the `incr`/`decr` keys were never added (they come from the AKILIMO API's translations table, which now has them)
-- PDFs: the recommendation text keeps its line breaks; the PP cost table shows whole amounts with the currency and "–" instead of "NA"; PP/SP put the cassava price under "Prices", not "Fertilizer prices"; SP says "1 month"
-- FR/IC PDF: fertilizer amounts said "for 1ha" while they are for the whole field in the farmer's unit; they now name the unit ("for 1 acre")
-- FR PDF: "Current yield" was the field total in tonnes labelled "per ha"; it is now the model's estimate per hectare ("Estimated current yield"), shown next to the yield band the farmer reported
-- FR PDF: "Expected gain in total production" showed the total target production; it now shows the extra production (as in the recommendation text) and the total on a second line
-- FR/IC/PP PDF: the cassava price is per tonne of fresh roots, so it is always labelled "per tonne of roots" instead of the farmer's unit or product; SP labels its (unconverted) price with the farmer's unit
-- PDFs: "Maximal investment: NA" now reads "No limit"; name, email and field rows the caller did not give (missing, empty, "NA", or the MCP agent's anonymous "akilimo-mcp") are left out instead of printing "NA" or "***"
-- Kiswahili: dates in the planting-dates advice, the PDF headings and the footer named the month in English (`format(..., "%B")` follows the server's locale); `format_long_date()` uses Kiswahili month names
-- Kiswahili fertilizer report spilled onto a second page because its banner title runs over two lines; the banner height is capped
-
----
-
-## [1.8.4] - 2026-04-03
-
-### Fixed
-- **API-5:** Exclude comment lines from translation key scan; reword docstring that contained `tr("key")` literally, which caused a false-positive missing-key report at startup
-
----
-
-## [1.8.3] - 2026-04-03
-
-### Fixed
-- **API-5:** Fix `check_translation_keys` — swap `sub()` order and add `\b` word boundary to prevent false matches on `str(`, `attr(`, and similar function names
-
----
-
-## [1.8.2] - 2026-04-03
-
-### Added
-- **API-5:** Startup translation key validator — scans all `.R` source files for `tr("key")` literals at startup and logs ERROR for any key absent from `translations.csv`
-- `min_nr_multiplier(riskAtt)` shared helper in `misc.R`; replaced four duplicate threshold expressions across FR, IC (×2), and PP processors
-
-### Fixed
-- **API-6:** `validate_request` now rejects non-numeric, negative, or non-integer `PD_window`/`HD_window` values
-- **i18n:** All remaining hardcoded English strings replaced with `tr()` / `html_label()` calls across all PDF builders
-- **i18n:** IC recommendation text (`getICrecText`) now accepts `lang`/`country` and uses `tr()` throughout
-- **i18n:** Coordinate card labels and email subject/body localised via `.PDF_LABELS`
-- **LOG-6:** Replace redundant `else if (country == "TZ")` with plain `else` in IC dispatch
-- **LOG-9:** Remove redundant inner null check in `from_json`
-- **LOG-10:** Extract column list to variable in `NRabove18Cost`; replace `subset()` with `[`-indexing
-- **LOG-11:** Remove stale KNOWN BUG comment — grain/cob text was already corrected
-- **LOG-12:** Document DEFERRED status of QUEFTS row loop; scalar `max()`/`min()` blocks vectorisation
-- **LOG-16/MNT-6:** Fix `getRDY` day-of-year conversion to use `strftime("%j")` matching `getRFY`; mark as DEFERRED (no active callers)
-- **LOG-18:** Document DEFERRED technical debt for all three hardcoded `country = "NG"` sites in `run_Optim_NG2`
-- **MNT-5:** Document urea capitalisation and NPK underscore reformatting in `fertilizers.R`
-- **QUA-4:** Move fertilizer NPK content table from hardcoded R to `data/input/fertilizer_npk.csv`; load via `cached_read`
-- **QUA-5:** Extract `dNRmin` multiplier to `min_nr_multiplier()`; replace four duplicates
-- **QUA-9:** Default `lon`/`lat` to `NULL` in `get_data()` signature
-- **QUA-14:** Normalise `AkilimoMain.R` to consistent 2-space indentation
-- **QUA-17:** Replace debug `message()` with structured `warning()` in `getSPrecommendations`
-- **TRANS-3:** `tr()` now validates `lang` against CSV column names and falls back to `en` with a warning
-- **TRANS-4:** Remove `rectext` key containing raw R code fragments
-- **TRANS-5:** Remove `rw` (Kinyarwanda) column — was entirely `NA`
-- **cisRatePre:** Guard against stale bundle regression producing `"kg123 kg of Urea"` output
-- `getSPrecommendations`: Guard against NULL recommendation and duplicate CP rows
-
-### Performance
-- Cache `WLY_365` and `soil_NPK-4` RDS files on first load via `cached_read`
-
----
-
-## [1.8.1] - 2026-04-02
-
-### Documentation
-- Document systemd `PATH` trap for WeasyPrint and fix service file example
-- Expand WeasyPrint system-wide install instructions
-- Add April 2026 release notes
-
----
-
-## [1.8.0] - 2026-04-02
-
-### Changed
-- Update systemd service file example
-
----
-
-## [1.7.0] - 2026-04-02
-
-### Added
-- Update package dependencies to use `openjdk-21-jre-headless`
-- WeasyPrint startup check — server fails fast if WeasyPrint is not installed or not on PATH
-
-### Fixed
-- Wrap `system2` WeasyPrint call in `tryCatch`; verify installation at startup rather than on first request
-
----
-
-## [1.6.4] - 2026-04-02
-
-### Fixed
-- Surface WeasyPrint stderr in error log output for easier diagnosis of PDF failures
-
----
-
-## [1.6.3] - 2026-04-02
-
-### Fixed
-- Fix parse error in ragg/ggplot2 device detection block
-
----
-
-## [1.6.2] - 2026-04-02
-
-### Fixed
-- Correct ragg/ggplot2 device setup to work across all installed versions
-
----
-
-## [1.6.1] - 2026-04-02
-
-### Fixed
-- Remove `set_default_device` call — not available before ggplot2 3.5, causing startup failures
-
----
-
-## [1.6.0] - 2026-04-02
-
-### Changed
-- Switch to `ragg` for headless ggplot2 PNG rendering; replaces Cairo bitmap device
-
----
-
-## [1.5.1] - 2026-04-02
-
-### Fixed
-- Use Cairo bitmap device on headless Linux servers where no display is available
-
----
-
-## [1.5.0] - 2026-04-02
-
-### Added
-- Mapbox Static Images API as preferred map provider in PDF location card
-
-### Fixed
-- Restore PP cost-benefit chart to match reference sample layout
-- Replace network-dependent interactive map with offline coordinate card fallback
-- `get_default_prices(NULL)` now returns all rows instead of erroring
-
----
-
-## [1.4.1] - 2026-04-02
-
-### Changed
-- Mark shell scripts as executable
-
----
-
-## [1.4.0] - 2026-04-02
-
-### Added
-- SQLite price store (`R/akilimo_db.R`) — replaces CSV-based price lookup with a persistent, auto-refreshable database
-- `open_akilimo_db()` called at startup; auto-refresh hook in `run_akilimo()`
-- `refresh_prices.R` CLI script for manual price refreshes
-- `DBI` and `RSQLite` package dependencies
-- Price database environment variables in `.env.example`
-
-### Changed
-- `get_data.R` price lookups now route through SQLite instead of CSV
-- Remove dead webshot/knitr references from `api.R` and `install_packages.R`
-- Replace pandoc/wkhtmltopdf with WeasyPrint system library requirements in setup docs
-
-### Tests
-- Add `tests/test_akilimo_db.R`
-
----
-
-## [1.3.2] - 2026-04-02
-
-### Changed
-- Improve WeasyPrint detection and handling in `install_packages.R`
-
----
-
-## [1.3.1] - 2026-04-02
-
-### Changed
-- Simplify WeasyPrint detection logic in `install_packages.R`
-
----
-
-## [1.3.0] - 2026-04-02
-
-### Added
-- **WeasyPrint PDF pipeline** — replaces Rmd/pagedown/Chrome; no browser or Java dependency required
-- `R/html_helpers.R` — HTML fragment builders and `.PDF_LABELS` label lookup for all four recommendation types
-- `R/pdf_builders.R` — `build_fr/ic/pp/sp_pdf()` one builder per type
-- `net/akilimo_print.css` — print stylesheet for WeasyPrint
-- Hot-reload development server scripts (`dev.sh` / `dev.bat`)
-- OSF.io as default data hosting option alongside Zenodo
-- PDF always generated per request, decoupled from email flag
-- Meaningful temp directory names; email guarded on PDF availability
-- Multi-provider email support (smtp/mailtrap/mailgun)
-
-### Fixed
-- `generate_pdfs` `<<-` scoping bug
-- Privacy: mask phone number and email address in generated PDFs; remove plain phone number from PDF filenames
-- Thousand separators applied to all numeric values in PDFs and recommendation text
-- PP current-practice matching (`CP` logic) and recommendation wording
-- Per-request temp file isolation to prevent cross-request contamination
-
-### Changed
-- Processors return structured data; remove markdown/CSV output
-- Unify Plumber server entry point; configure host/port via `API_HOST`/`API_PORT` env vars
-
-### Tests
-- WeasyPrint smoke test and email delivery test suite
-
----
-
-## [1.2.0] - 2026-04-01
-
-### Added
-- `GET /health` endpoint for liveness checks
-
----
-
-## [1.1.0] - 2026-04-01
-
-### Added
-- Structured logging system (`R/logging.R`) with configurable `LOG_LEVEL`
-- Named `{token}` substitution in `tr()` — eliminates `paste0` fragmentation in recommendation text
-- `lang` decoupled from `country` — Swahili responses work for any supported country
-- Automated bump-and-tag CI workflow
-- Zenodo data setup CI workflow
-
-### Fixed
-- **Critical:** `getSPrecText` never returned its value — all SP recommendations were `NULL`
-- **Critical:** `getPPrecommendations` `ds$CP` crash on zero or multiple matching rows
-- **Critical:** `getRFY` always used Nigerian dry-matter table, ignoring `country` parameter
-- **Critical:** `tr("werec_")` referenced a non-existent key — all PP change recommendations returned HTTP 500
-- **Critical:** PP cost column referenced as `ds[1,]$cost` instead of `ds[1,]$dTC`
-- **Critical:** `getSPrecText` emitted wrong text branch when both PD and HD differed
-- **Critical:** `maizeUP` parsed without default; string `"NA"` caused HTTP 500 for NG IC grain requests
-- **Critical:** `inc` translation key missing leading space — produced `"We expectan increase..."`
-- `getPPrecText` used `ds[cni,]` instead of `ds[1,]` for ridging method lookup
-- `process_IC_NG` returned `type` instead of `rec_type` — field missing from all NG IC responses
-- Remove R traceback from HTTP 500 response body (security)
-- Path validation and filename sanitisation for phone numbers in PDF paths
-- `is.na()` guards on all zero-checks for cost comparisons
-- Division by zero when `cassUW == 0`
-- `getICrecText` IC null country branch now calls `bad_request()` instead of silently returning `NULL`
-- NetCDF file handle leak on `ncvar_get` error
-- `try(rbind(...))` in `fertilizers.R` replaced with `tryCatch` and warning
-- Accept mixed-case `areaUnits` and `UREA` fertilizer keys
-- Explicit source order in `api.R` instead of alphabetical glob
-- Input validation: FCY range, PD/HD date format, NULL `areaUnits` guard
-- Soil RDS files for RW/GH/BI and `predicted_soil_properties` now cached via `cached_read`
-
----
+### ⚠️ BREAKING CHANGES
+
+- rewrite README as systemd deployment guide — README.md has been completely rewritten to focus on
+
+### ✨ Features
+
+- **coverage:** search neighbouring MapSPAM cells for cassava (CASSAVA_BUFFER_CELLS) (d740c29)
+- **scripts:** download exactly what the manifest lists (0b5c6d5)
+- **scripts:** GitHub is the default source of the data (ffc1a20)
+- **scripts:** GitHub Releases as a data host (upload-github, setup-data --source github) (50a60bf)
+- **deploy:** housekeeping after a healthy deploy (a9cead0)
+- **scripts:** record successful uploads so a retry skips them (f912b5a)
+- **scripts:** warn about ignore patterns that match no file (fb2b9d8)
+- **scripts:** add an ignore section to assets.json (003a0a6)
+- **scripts:** faster, finer uploads; --ignore; human-readable manifest sizes (14eb69f)
+- **scripts:** bundle data/spam, fetched only on demand (c7aca4c)
+- **scripts:** bundle everything in data/ per folder, with an exclusion list (97d7aa4)
+- **scripts:** skip uploads of unchanged files, reproducible bundles (536adc0)
+- **scripts:** interactive bundling and a published manifest (1827faa)
+- **scripts:** configure which data assets to bundle, upload and extract (73277cc)
+- **validation:** give every rejected request a stable code (ca6a501)
+- **coverage:** limit FR and SP to cells with real cassava area (51a3501)
+- **.github/workflows/auto-approve.yml:** Add GitHub Actions workflow for auto-approving bot PRs (d00d25c)
+- **logging:** request ids, PII redaction, request summary, safe writes, retention, JSON (c35a44c)
+- **logging:** LOG_STDERR switch to log to the file only (a862602)
+- **sp:** scheduled planting for Burundi (FR soil by yield class) (49bb594)
+- **ci:** enhance CI documentation and image build process (e096211)
+- **docker:** add docker-compose.yml for local CI image setup (1534617)
+- **ci:** update Docker image tagging to use Git's ID (90e71b7)
+- **ci:** implement CI image build process (7c25d1d)
+- **tests:** add run_ci_test.R for CI integration (780fc05)
+- **pdc:** add planting-date & cultivar support with PDC flag, dispatcher, docs and tests (4a5fdfa)
+- **sp:** enable scheduled planting for Rwanda (7cafb35)
+- **data:** add initial risk assessment data for RW (572c469)
+- **handover:** update current state and phase 2 details (31131b1)
+- **prices:** sync reviewed catalogue defaults (c052864)
+- **sync:** add optional currency column to starch prices (d95c46b)
+- **tests:** add currency validation for starch_prices seeding (1e0c008)
+- **translations:** version translations.csv and accept lang rw (78b1ddc)
+- **coverage:** add ?type=SP footprints to GET /coverage (6812c2f)
+- **pdf:** return reports to the API and fix the report labels (70f84d1)
+- **scripts:** Add script to determine geographic coverage areas (70298d6)
+- **coverage:** Add coverage check and API endpoint (189e61a)
+- **tools:** add script to list supported coordinates per country (e1bf474)
+- **api:** load .env file automatically on startup (9d2f1e1)
+- **systemd:** add service template for beta instance (25eee52)
+- **ci:** add deploy-experimental workflow for beta instance (e2ed197)
+- **logging:** add trace log level (5254854)
+- **api:** add trace logging for incoming requests (9fc93ce)
+- **dev:** add pre-run cleanup for SQLite databases (7564af7)
+- **i18n:** add paginated translation sync and rw locale support (6436cc1)
+- **release-notes:** update documentation with new features and fixes for April 2026 release (77cb3ad)
+- **workflows:** remove unused workflows (992ae5f)
+- **api:** update Changelog format and add new release notes (db84cd4)
+- updated systemd example (8898c51)
+- **install:** update package dependencies to use openjdk-21-jre-headless (bb9d017)
+- **api:** switch to ragg for headless ggplot2 PNG rendering (5e4245c)
+- **pdf:** add Mapbox Static Images API as preferred map provider (5c64f1d)
+- made .sh files to be executable (3290d06)
+- **prices:** source prices_db.R and call open_prices_db() at startup (4d8ae01)
+- **prices:** add auto-refresh hook in run_akilimo() (e037616)
+- **prices:** wire get_data.R to SQLite instead of CSV (3018680)
+- **prices:** implement SQLite price store (R/prices_db.R) (bbd4d03)
+- **config:** add price database env vars to .env.example (4e41fac)
+- **deps:** add DBI and RSQLite for SQLite price store (30cf74b)
+- **prices:** add refresh_prices.R CLI script and document price DB setup (e4e88a2)
+- **api:** source pdf pipeline modules, configure host/port via env vars (6c640d3)
+- **orchestration:** meaningful temp dir names, guard email on PDF availability (9851611)
+- **pdf:** add WeasyPrint HTML helpers, PDF builders, and print CSS (c75da5a)
+- **env:** update Plivo SMS gateway credentials and email providers (782d777)
+- **dev:** add hot-reload development server scripts for akilimo-recommendations (09fd7b1)
+- **install_packages:** update report generation dependencies and add WeasyPrint installation instructions (fbc835d)
+- **docs:** add MSYS2 installation guide for WeasyPrint on Windows (a6a0739)
+- **pdf:** always generate PDFs per request, decouple from email flag (882e1ab)
+- **scripts:** add OSF as default data source with --new/--sandbox upload options (363eb90)
+- **scripts:** add OSF.io as alternative data hosting option (e326112)
+- **api:** add GET /health endpoint (654d3e0)
+- **workflows:** add bump-and-tag workflow for main branch (7b12f71)
+- **R/logging.R:** introduce logging functions for API and application (5ed2b0f)
+- **api:** add logging to compute endpoint and update .gitignore (37c97f3)
+- **.idea:** remove unused RPackageService configuration (6a46bc9)
+- **docs:** reorganize documentation structure and move setup guide to new location (e810387)
+- **api:** update API documentation and onboarding materials (26c6254)
+- add named {token} substitution to tr() and eliminate paste0 fragmentation (bec4bf6)
+- **start-akilimo:** automate Rscript execution for batch and sh scripts (16f67b7)
+- **setup:** simplify R package installation script (d16c596)
+- **setup:** update installation instructions for Linux, Windows, and macOS (04051d0)
+- **install_packages.R:** implement package installation script for Akilimo Recommendation Engine (a50b2a8)
+- **setup:** add automated setup script and expand documentation (3a5b119)
+- **crop-parameters:** add new excel file (2fe4f1c)
+- **renv:** initialize settings.json with default configuration (a5ada54)
+- **setup:** add Zenodo data setup instructions (71c10f2)
+- **scripts:** add Python data management scripts with Zenodo integration (3ea6131)
+- **doc:** update CLAUDE.md with new project overview, commands, architecture, and deployment information (3ab719e)
+
+### 🐛 Bug fixes
+
+- **systemd:** always restart, no start limit, and add a /health watchdog timer (4e2959f)
+- **pp:** accept upper-case land-operation methods (MANUAL) instead of a 500 (78b3e56)
+- **.gitignore:** add sample_payload_ouside_area.json to ignore list (98ecfa6)
+- **coverage:** default CASSAVA_MIN_HA to 0 so sparse cassava cells are served (16044ff)
+- **scripts:** download data/spam by default (2ac8080)
+- **scripts:** say so when a 404 from the data release is because no token is set (536c820)
+- **scripts:** do not guess the archives when the manifest cannot be read; longer retries; separate data repo (4690573)
+- **scripts:** retry downloads on a transient error (e7ec060)
+- **deploy:** commit the housekeeping scripts with LF line endings (02b9f63)
+- **deploy:** find poetry on the server's non-interactive SSH PATH (317caae)
+- **scripts:** download from private OSF through files.osf.io with the token (42ed93c)
+- **scripts:** send OSF_TOKEN to api.osf.io only (b85cf42)
+- **ci:** check out requirements.txt for the CI image build (5da27a6)
+- **r:** clear the lintr findings (898def3)
+- **dev.bat:** increase debounce time for file watching (521accb)
+- **logging:** keep returnPdf report content out of the log (c085244)
+- **deploy:** check health on the port the service really listens on (564bd6f)
+- **prices:** remove prices the price service has deactivated (393bee3)
+- **deploy-targets:** correct app_dir path for production environment (27d7364)
+- **ci:** run the health check and release tag after a skipped data pull (549a97f)
+- **ci:** install system libraries on every run (5a1cc46)
+- **ci:** track the fertilizer nutrient table in git (d76680e)
+- **prices:** keep phase 2 sync from changing recommendations (94bdee0)
+- **pp:** align Tanzania tractor ridging default with price service (2f9a168)
+- **pp:** correct Tanzania weeding default costs (8dd1b29)
+- **ic:** compute cassava-sweet potato intercrop revenue per field (af1f57b)
+- **database:** keep refreshed prices across deploys and restarts (c093251)
+- small RW fields, coverage gate for IC/PP, clear SP errors, rec_types in /coverage (bae37fa)
+- return clear 400s for SP/IC outside their countries and accept all documented areaUnits (6da8279)
+- **pdf:** Kiswahili month names and a one-page Kiswahili report (c7a02e7)
+- **database:** seed only existing translation columns during migration (f538f0e)
+- **ci:** remove redundant nginx restart steps from deploy workflows (8bcfe0b)
+- **ci:** include workflow files in deployment triggers for all branches (aab8c2f)
+- **ci:** update deploy workflows to use vars and adjust APP_DIR paths (bb0fed7)
+- **process-FR:** add HD2 column existence check in WLY data processing (48e4513)
+- **ci:** pull latest changes after debounce wait before deploying (5274eec)
+- **ci:** hardcode experimental branch in beta deployer (1167ccf)
+- **workflows:** update health check regex (f2d641a)
+- **deploy-production.yml:** enhance deployment script with cleanup and health check (95ea9ad)
+- **api:** normalise success and error response envelopes to {status,version,data} (NEW-RESP-1) (4c842d0)
+- **pdf:** guard cash-stack ratio against NaN/Inf when costs and revenue are zero (NEW-CASH-1) (f1484df)
+- **privacy:** mask email domain in PDFs to prevent org affiliation leak (NEW-SEC-1) (e93a726)
+- **validation:** normalise country to uppercase before check (NEW-COUNTRY-1) (197bd13)
+- **sp:** document yield scaling formula and guard out-of-range FCY (NEW-SP-2) (089310d)
+- **fertilizers:** switch custom merge warning() to log_write(ERROR) (NEW-FERT-1) (f08eaa1)
+- **db:** add DBI::dbIsValid() check and tryCatch on all reader queries (NEW-DB-1) (dbea2fb)
+- **parse:** use NA_character_ default for PD/HD; guard malformed date strings (0cc9881)
+- **parse:** replace silent as.numeric() coercions with safe_numeric() helper (8dd917f)
+- **quefts:** wrap all QUEFTS call sites in tryCatch to prevent silent corruption (6f34483)
+- **process-IC:** guard maizeUW before division in cobUP calculation (fb58bf2)
+- **process-PP:** align yield-class threshold with soil-data breaks (12.5 → 15) (c56785b)
+- **get_data:** add fertilizer input key (45fa1d7)
+- **workflows:** remove unused data directory from deploy production workflow (0641caf)
+- **API-5:** exclude comment lines from translation key scan; reword docstring that contained tr("key") literally (3a6db85)
+- **API-5:** fix check_translation_keys — swap sub() order and add word boundary to prevent false matches (d4b5080)
+- **MNT-5:** document urea capitalisation and NPK underscore reformatting in fertilizers.R (dfab7b8)
+- **QUA-5:** extract dNRmin multiplier to min_nr_multiplier() in misc.R; replace 4 duplicates (1b1c05d)
+- **QUA-4:** move fertilizer NPK content table from hardcoded R to data/input/fertilizer_npk.csv (6f71326)
+- **QUA-17:** replace debug message() with structured warning() in getSPrecommendations (1df450d)
+- **QUA-9:** default lon/lat to NULL in get_data() signature (1126739)
+- **API-5:** add startup translation key validator; log ERROR for any tr() key absent from translations.csv (c612e7e)
+- **API-6:** validate PD_window and HD_window as non-negative integers in validate_request (9560906)
+- **LOG-12:** document DEFERRED status of QUEFTS row loop — scalar max/min blocks vectorisation (1b1e1e8)
+- **LOG-18:** document DEFERRED technical debt for hardcoded country=NG in run_Optim_NG2 (a27f074)
+- **LOG-16/MNT-6:** fix getRDY day-of-year conversion; mark function as DEFERRED (no active callers) (5f7f063)
+- **LOG-11:** remove stale KNOWN BUG comment — grain/cob text already fixed in MNT-4 (2b96f06)
+- **LOG-10:** extract column list to variable in NRabove18Cost to avoid duplication (0dd6e0d)
+- **LOG-6:** replace redundant else-if country==TZ with plain else in IC dispatch (e25fee2)
+- **LOG-9:** remove redundant inner null check in from_json (0e91b26)
+- **i18n/B+C:** add coord card and email label keys; thread lang into sendEmailReport (a9620e6)
+- **i18n/A2-SP:** add SP chart label keys and update build_sp_pdf (904046e)
+- **i18n/A2-PP:** add PP chart/table label keys and update build_pp_pdf (726d404)
+- **i18n/A2-IC:** add IC maize/CIS label keys and update build_ic_pdf (48e7183)
+- **i18n/A1:** wire up existing .PDF_LABELS keys in pdf_builders.R (60fe9fc)
+- **i18n:** remove remaining hardcoded English strings (841627d)
+- **ic:** correct typo 'saw the seeds' -> 'sow the seeds' in CMP1 reason_F (136e55c)
+- **ic:** add lang/country to getICrecText and replace hardcoded English (7591f2a)
+- **trans:** validate lang in tr(), remove dead rectext key and blank rw column (ccbe79f)
+- **translations:** guard cisRatePre en value against stale bundle regression (1b1c348)
+- **sp,main:** guard against NULL recommendation and duplicate CP rows (2b43279)
+- **pdf:** wrap system2 in tryCatch and verify WeasyPrint at startup (b352078)
+- **pdf:** surface WeasyPrint stderr in error + log full failure detail (0b4e71e)
+- **api:** fix parse error in ragg/ggplot2 device detection (a2bf24f)
+- **api:** correct ragg/ggplot2 device setup for all versions (52dbd1a)
+- **api:** remove set_default_device — not available before ggplot2 3.5 (9ed7906)
+- **api:** use Cairo bitmap device on headless Linux servers (ea3e249)
+- **prices:** get_default_prices(NULL) returns all rows (5bcf996)
+- **pdf:** restore PP chart to match reference sample (5df0be9)
+- **pdf:** replace network-dependent map with offline coordinate card (b1a6129)
+- **pdf:** replace leaflet/mapview map with static HTTP fetch (7120063)
+- **formatting:** apply thousand separators to numeric values in recommendation text (6db4a0c)
+- **formatting:** apply thousand separators to all numeric values in PDFs (2ee97c0)
+- **privacy:** mask phone number and email address in generated PDFs (1fa0b21)
+- **privacy:** remove plain phone number from PDF filenames (b38e8c6)
+- **pdf-email:** fix <<- scoping bug in generate_pdfs, add multi-provider email (0bd9c6c)
+- **rmd:** extract $title from cost-benefit data frames to fix blank section (93b9416)
+- **concurrency:** isolate temp files per request to prevent cross-request contamination (892fac8)
+- **process-PP:** fix CP matching and clean up recommendation wording (bca6b8d)
+- **net:** resolve pandoc image warnings and add net/ assets to git (97d5781)
+- **rmd:** repair Rmd templates to work with current project layout (824fb43)
+- **workflow:** update bump version trigger condition (0dba38c)
+- **workflows:** update deploy-production.yml to include PR triggers (4f5a6b5)
+- **validate_request:** guard NULL areaUnits before tolower normalisation (56b7531)
+- **logging:** default invalid LOG_LEVEL to INFO instead of NA (2164bb3)
+- **input-normalisation:** accept mixed-case areaUnits and UREA fertilizer keys (bc1f761)
+- **logs:** remove unnecessary gitignore entry (2f1c3c0)
+- **api:** resolve runtime errors and improve test fixture naming (7c643f5)
+- **validate_request:** simplify flags logic and add missing check for any flag being FALSE (0d24589)
+- **docs:** update onboarding guide to use relative path (310a72e)
+- **docs:** update onboarding guide link to relative path (40bfcbb)
+- **docs:** update links to relative paths (8f9005e)
+- **.gitignore:** add claude and RData to ignore patterns (0f6b50b)
+- **process-FR:** uncomment FR_MarkdownText and fertilizerAdviseTable calls (fc29215)
+- **api:** explicit source order instead of alphabetical glob (f608dd8)
+- **AkilimoMain:** API-3 input validation, LOG-4/5/7 numeric guards, ERR-4 IC country check (ee48f32)
+- **fertilizers:** replace silent try(rbind) with tryCatch and warning (5775343)
+- **sms_email:** sanitise phone number before using in PDF file paths (bcf04bd)
+- **get_data:** SEC-1 country validation, ERR-2 ncdf handle leak, PERF-1/2 soil caching (38b41e6)
+- process_IC_NG returned type instead of rec_type (ca71df3)
+- remove R traceback from HTTP 500 response body (f1ff7e8)
+- getPPrecText used ds[cni,] instead of ds[1,] for ridging method text (7a678ef)
+- ds$CP zero/multi-row crash in getPPrecommendations (86bf215)
+- getSPrecText never returned its value — all SP recommendations were NULL (bb71694)
+- getRFY always used Nigerian dry-matter table for all countries (4eebc1b)
+- input validation, HTTP status codes, and dead code cleanup (84496d7)
+- resolve remaining high/medium priority code review issues (71cca81)
+- **security:** resolve all three security issues from code review (ca7e849)
+- **tests:** update ignore pattern for response files (d410507)
+
+### ⚡ Performance
+
+- **data:** cache WLY_365 and soil_NPK-4 RDS files on first load (f45e1f4)
+
+### ♻️ Refactoring
+
+- **scripts:** name split archives <stem>-<file> with a single hyphen (1b89414)
+- **scripts:** name split archives <stem>__<file> instead of <stem>--<file> (01c9018)
+- **email:** stop sending email; the AKILIMO API emails the PDF (ae03bc9)
+- **logging:** a stack of channels, like Laravel's, instead of a stderr toggle (923ebb5)
+- **logging:** LOG_STDERR=false prints INFO and above, not nothing (47b91d5)
+- **deploy:** fold the server stages into one job so the run graph is readable (7512d0f)
+- **ci:** share one deploy pipeline and data setup across targets (b99538a)
+- **tests:** Add new test cases for /coverage endpoint (34cc335)
+- **database:** Update refresh_prices function to handle errors (d74e7bc)
+- **api:** Add /coverage API endpoint (f1baf12)
+- **coverage:** Add coverage check to get_data function (a588a67)
+- **database:** Improve error handling in refresh_prices function (123b363)
+- **validation:** Add location validation to API requests (df06832)
+- **dev.bat:** Refactor dev.bat for better readability and absolute path handling (f74b0fa)
+- **api:** unify validation logic and API endpoint metadata (f47498c)
+- **ic:** replace reason strings with short codes (6182bad)
+- **process:** unify recommendation text formatting (a570c80)
+- **translations:** add sentinel space handling to translation key validation (e3eaf8b)
+- **ci:** remove health check from production deployment (5f6c0dc)
+- **workflows:** add workflow_dispatch permission (089e6e6)
+- **optim:** remove dead country param from run_Optim_NG2/optim_NR (NEW-OPT-1) (5302681)
+- **utils:** consolidate %||% into misc.R (NEW-UTIL-1) (791e006)
+- **version:** centralise AKI_VERSION in misc.R (QUA-6) (e45b701)
+- **constants:** replace magic numbers with named constants (QUA-3) (9483b2c)
+- remove SMS, rename modules, migrate translations to SQLite, consolidate docs (ef2ecad)
+- **workflows:** add path filtering for sensitive data (ad01432)
+- **install_packages.R:** improve weasyprint detection and handling (a419bbc)
+- **install_packages.R:** simplify WeasyPrint detection and usage (3d9caf4)
+- **processors:** remove markdown/CSV output, return structured data (3de4406)
+- **api:** unify Plumber server entry and API request schema (03c6749)
+- **net:** rename dashboard images to remove spaces (d3c2258)
+- **validate_request:** trim VALID_AREA_UNITS to supported values (95fe18a)
+- **merge:** incorporate upstream maintenance changes from main (0652afa)
+- **logging:** improve log level caching and error stack capture (6ea9ea1)
+- **.gitignore:** add ignore for IntelliJ IDEA directory (8589de8)
+- delete .idea files from git tracking (0c4c184)
+- decouple translation language from country code (7d99b52)
+- split run_akilimo and get_data into focused helpers (4a5cf21)
+- code duplication, data caching, and temp cleanup (78faefb)
+- **config:** split .env.example into R and Python separate files (9d26318)
+- **api:** standardize upload request headers (4c69846)
+
+### 📝 Documentation
+
+- **scripts:** bundle-assets points at upload-github first (77584f9)
+- document the cassava mask, setup.bat and PDC exposure (2f9710b)
+- **handover:** 2026-11-21 state of all repos, new paths, open items (19714bf)
+- **handover:** add the mobile UI redesign state and the MCP agent wording change (dbf8254)
+- **handover:** 2026-11-12 state, S3 reports, logging rewrite, all sessions (35a89d4)
+- **claude:** stop repeating the deploy paths; point to deploy-targets.json (16d63d4)
+- **handover:** fix the beta path and flag the three-way path mismatch (0d09157)
+- **handover:** record that the beta service is crash-looping (9e27436)
+- **handover:** PR #33 is merged and deployed; record the health and tag fix (43b5cde)
+- **handover:** drop two stale branch and stash notes (abbb2d1)
+- **handover:** record the merge of PR #33 (8dfab1f)
+- **handover:** resolve merge conflicts and bring it up to date (dd214a2)
+- **HANDOVER:** update last modified date and current state details (5e0c00a)
+- **handover:** track the mobile app and correct the price range claims (580b79f)
+- **handover:** record the phase 2 review fixes (334b795)
+- **handover:** point phase 2 at its feature branch (a3b40bd)
+- **handover:** record the migration order and history casts fixes (31e6eda)
+- **handover:** price catalogue lives on new-akilimo-api feat/price-review (8bcbfb0)
+- **handover:** record the PHPStan fixes (91e797f)
+- **handover:** record the reworded phase 1 commit and the PHPStan restore (084d9c8)
+- **handover:** record price catalogue phase 1 and set phase 2 as next task (5b4d41d)
+- update handover and API docs to reflect price catalogue Phase 1 (c7aa991)
+- **handover:** mark all commits as pushed (462c2ac)
+- **handover:** add price work, price catalogue next task and pitfalls (eda0060)
+- **handover:** DATA-1 needs no new LINTUL runs; add SP for RW/BI build steps (0e20346)
+- **API-REFERENCE:** update starch prices feed description (b37fe29)
+- mark the Burundi price fix done and narrow DATA-3 (af409ec)
+- **handover:** record the translations 401 cause and the Burundi price details (6ee0dbe)
+- add HANDOVER.md and update CLAUDE.md for the new test and data setup (36a5ab2)
+- document CI, shared deploy targets and data setup (13fd29a)
+- Update tech debt documentation (a502787)
+- Update onboarding guide with data flow reference (0d15c7c)
+- Create data flow diagram (a3a3048)
+- Add API reference for coverage endpoints (7ddb0f7)
+- Update documentation for request flow and coverage (5d635c1)
+- add beta instance setup instructions matching production structure (5beb99f)
+- rewrite README as systemd deployment guide (c8eb0a8)
+- update deployment documentation for beta instance support (955d0c6)
+- **tech-debt:** remove all resolved items; keep only open/deferred work (48e5f1c)
+- **tech-debt:** mark all LOW items resolved; update last-reviewed date (4f47344)
+- **tech-debt:** mark all MEDIUM items resolved; update last-reviewed date (4ae5d87)
+- **tech-debt:** mark NEW-PARSE-1 resolved (0cc9881) (e8d2b29)
+- **tech-debt:** re-review after HIGH fixes and linter pass (695023e)
+- **tech-debt:** mark all HIGH items resolved with commit references (433f797)
+- **tech-debt:** add prioritised action checklist for all open issues (350e61e)
+- mark MNT-5 resolved (11418df)
+- mark QUA-5 resolved (3c4f31b)
+- mark QUA-4 resolved; note CSV requires next bundle upload (3bad8f3)
+- mark QUA-14 resolved — linter normalised AkilimoMain.R indentation (291c1e6)
+- mark QUA-9 and QUA-17 resolved (a6c0993)
+- mark API-5 and API-6 resolved; update review and checklist (2eda4e8)
+- mark all logic issues resolved/deferred; update review and checklist (7537cb2)
+- **review:** compact CODE-REVIEW — strip resolved sections, update architecture, refresh open-issue summary (47b5a0b)
+- delete completed i18n hardcoded-string removal plan (204fc8f)
+- **i18n:** mark all hardcoded-string removal tasks as complete (8f832c3)
+- **i18n:** add task list table to hardcoded strings plan (b4286ce)
+- add I18N hardcoded string removal plan (35e9d70)
+- **checklist:** move MNT-3 to deferred backlog (456ce42)
+- **checklist:** update line numbers to match current codebase (4b2a1d6)
+- **pdf-plan:** rewrite as completed implementation reference (38f71cc)
+- add April 2026 release notes (7b29a19)
+- **setup:** expand WeasyPrint system-wide install instructions (bfedad7)
+- **setup:** document systemd PATH trap for WeasyPrint and fix service file (284c6dc)
+- update code review documentation (60a2a33)
+- remove pandoc/wkhtmltopdf from setup docs; mark PDF plan complete (c32b014)
+- **prices:** replace admin endpoint with standalone refresh script (2fb4446)
+- **prices:** extend SQLite plan to fully cover starch factory prices (28d88ab)
+- add SQLite price store and API refresh implementation plan (5b2ff9b)
+- **pdf-plan:** switch renderer from pagedown/Chrome to WeasyPrint (22ed77c)
+- add PDF generation migration plan (Rmd/webshot → htmltools/pagedown) (036b159)
+- update testing guide with fixture naming convention and curl examples (9270dc1)
+- update code review, fix checklist, and add new reference docs (a5c7535)
+- mark SEC-3 as handled — rate limiting delegated to NGINX (3f2f973)
+- tick off QUA-2 in fix checklist (63313dc)
+- update checklist — all should-fix items resolved or deferred with reason (248c2c6)
+- tick off all must-fix items in FIX-CHECKLIST.md (db0b594)
+- add fix checklist for code review issues (2782ee6)
+
+### Other changes
+
+- 🐛 coverage_areas.R: write outputs to an absolute path so GDAL finds the folder (970fc14)
+- 🐛 Fix coverage_areas.R: source AkilimoMain.R for REC_TYPE_COUNTRIES (952c908)
+- ✨feat(dependabot): add configuration for GitHub Actions updates (4e49cd1)
+- 🔧fix(workflow): replace auto-approval mechanism for pull requests (eb6d5dc)
+- 📝docs(handover): update last modified date and clarify branch states (c56c4ae)
+- 🔧fix(dev.bat): reduce debounce time for file watching (9f602bb)
+- 🔧fix(tests): improve request validation for fertilizer availability (d4ae52b)
+- 🔧fix(request): validate fertilizer availability in requests (de90819)
+- Updated dev.sh (f7557e3)
+- Revert "🐛 fix(pp): correct Tanzania weeding default costs" (d90f8b3)
+- Update api.R (8ba1c85)
+- Update api.R (42af787)
+- Update .gitignore (ae27150)
+- made .sh files to be executable (a3cdb2b)
+- just some maintenance.  (#22) (ea0695e)
+- `feat(docs): add technical onboarding guide with detailed explanation of core modules and data pipeline` (9b9def8)
+- Fix LOG-19, TRANS-6; update code review and checklist (ad55ec7)
+- Fix SEC-5: add is.na guards to LMO cost zero-checks in get_costLMO (4bd4e25)
+- Fix LOG-13, LOG-14/QUA-13, LOG-15: PP/SP recommendation text bugs (ba33581)
+- Mark getWMrecommendations as deferred technical debt (e385bd7)
+- Restore getWMrecommendations; remove only dd_ply dead code (ERR-8) (cc638e3)
+- Remove dd_ply and getWMrecommendations dead code (ERR-7, ERR-8) (ff22fc6)
+- "Claude Code Review workflow" (0b5d886)
+- "Claude PR Assistant workflow" (c8d1c46)
+- added runner script and tests (c0a20ae)
+- Fix capitalization in README.md (e281f1d)
+- Update deploy-production workflow with debounce logic (3f5ba39)
+- Change NGINX test command to use sudo (8bd3854)
+- Add GitHub Actions workflow for production deployment (c93fb04)
+- Change pr_run host to '0.0.0.0' (b0df495)
+- single api file (3733e5b)
+- single api (cfb2898)
+- simplify (d09fab7)
+- tests (63914c8)
+- simplify (481bfee)
+- simplify and separate model from message (098ff83)
+- standardize output (556c343)
+- fix (58dc19c)
+- ix (cf3c14c)
+- standard output (34a674d)
+- fix PP (2c1d934)
+- LMO units (85e5c6f)
+- fix rerun_25kgha 2 (050e09a)
+- fix rerun_25kgha (0259687)
+- mminor (d27c81b)
+- move (766db9e)
+- clean up (5a726ab)
+- remove tidyr (b87232d)
+- tests (ef476a4)
+- better data access (5da77e9)
+- main on top (26fefc0)
+- speed (855f656)
+- passes tests (570c71a)
+- revert (8f6a073)
+- exceptions (994e0b9)
+- fix bugs (16e5add)
+- fixes sp (040e338)
+- reorg (83585f4)
+- Add contributor rhijmans to README (095e7f8)
+- use BI (not BU), and lon (not long) (b2f1e7d)
+- move function to appropriate file (814353b)
+- more on returned values (c3797d9)
+- PP returned values (94314f9)
+- standardizing and simplifying returned values (284eb5e)
+- simplify quefts more (a593cc8)
+- further simplify quefts (77b9cfa)
+- simplify quefts (ef59e2a)
+- new test (24eddda)
+- fixes #8 (6aca9af)
+- avoid conflict (25f6063)
+- minor (5cfa758)
+- fix lonlat and reorg quefts (f86d8ee)
+- Add README for Akilimo R API deployment (5d365a8)
+- updated service file path (14a94c0)
+- added systemd service file (f795719)
+- ignore folders (0e474cb)
 
 ## [1.0.0] - 2025-12-16
 
-### Added
-- Initial stable release of the Akilimo Recommendations REST API
-- Plumber-based HTTP server (`api.R`) — `POST /compute` endpoint
-- Four recommendation types: Fertilizer (FR), Intercropping (IC), Post-Planting tillage (PP), Scheduled Planting (SP)
-- QUEFTS crop growth model (`R/quefts.R`)
-- Cost-benefit fertilizer optimiser (`R/optimize_fert.R`) via `optim()`
-- `tr(key, lang, ...)` translation helper with English fallback (`data/input/translations.csv`)
-- `cached_read` in-memory caching for RDS and CSV data files
-- Zenodo-hosted data assets with Python setup scripts (`scripts/`)
-- Systemd service file for production deployment
-- GitHub Actions deployment workflow (SSH to production)
-- Support for Nigeria (NG), Tanzania (TZ), Rwanda (RW), Ghana (GH), Burundi (BI)
-- Test suite with 3 000+ fixtures (`tests/test_full.R`, `tests/test_small.R`, `tests/test_api.R`)
+### ✨ Features
 
-[1.8.4]: https://github.com/IITA-AKILIMO/akilimo-recommendations/compare/1.8.3...1.8.4
-[1.8.3]: https://github.com/IITA-AKILIMO/akilimo-recommendations/compare/1.8.2...1.8.3
-[1.8.2]: https://github.com/IITA-AKILIMO/akilimo-recommendations/compare/1.8.1...1.8.2
-[1.8.1]: https://github.com/IITA-AKILIMO/akilimo-recommendations/compare/1.8.0...1.8.1
-[1.8.0]: https://github.com/IITA-AKILIMO/akilimo-recommendations/compare/1.7.0...1.8.0
-[1.7.0]: https://github.com/IITA-AKILIMO/akilimo-recommendations/compare/1.6.4...1.7.0
-[1.6.4]: https://github.com/IITA-AKILIMO/akilimo-recommendations/compare/1.6.3...1.6.4
-[1.6.3]: https://github.com/IITA-AKILIMO/akilimo-recommendations/compare/1.6.2...1.6.3
-[1.6.2]: https://github.com/IITA-AKILIMO/akilimo-recommendations/compare/1.6.1...1.6.2
-[1.6.1]: https://github.com/IITA-AKILIMO/akilimo-recommendations/compare/1.6.0...1.6.1
-[1.6.0]: https://github.com/IITA-AKILIMO/akilimo-recommendations/compare/1.5.1...1.6.0
-[1.5.1]: https://github.com/IITA-AKILIMO/akilimo-recommendations/compare/1.5.0...1.5.1
-[1.5.0]: https://github.com/IITA-AKILIMO/akilimo-recommendations/compare/1.4.1...1.5.0
-[1.4.1]: https://github.com/IITA-AKILIMO/akilimo-recommendations/compare/1.4.0...1.4.1
-[1.4.0]: https://github.com/IITA-AKILIMO/akilimo-recommendations/compare/1.3.2...1.4.0
-[1.3.2]: https://github.com/IITA-AKILIMO/akilimo-recommendations/compare/1.3.1...1.3.2
-[1.3.1]: https://github.com/IITA-AKILIMO/akilimo-recommendations/compare/1.3.0...1.3.1
-[1.3.0]: https://github.com/IITA-AKILIMO/akilimo-recommendations/compare/1.2.0...1.3.0
-[1.2.0]: https://github.com/IITA-AKILIMO/akilimo-recommendations/compare/1.1.0...1.2.0
-[1.1.0]: https://github.com/IITA-AKILIMO/akilimo-recommendations/compare/1.0.0...1.1.0
-[1.0.0]: https://github.com/IITA-AKILIMO/akilimo-recommendations/releases/tag/1.0.0
+- **api-wrapper:** add `request_token` to response payloads (aa88c7c)
+- **worker:** improve job logging message for recommendations (3b426e5)
+- **akilimo_recommendation:** add Redux package installation (f3fd6f6)
+- **api-wrapper:** include UUID library and improve JSON parsing (159b9d8)
+- **api:** update API wrapper to use new implementation (d03061f)
+- **worker:** add Redis-based worker implementation for job processing (4e78fe1)
+- **api:** add new Redis-backed job queue endpoint (bed8c85)
+- **export:** personalize exported CSV filenames with user phone number (60f4ed2)
+
+### 🐛 Bug fixes
+
+- **api-wrapper:** improve error handling by refining message and adding trace - Replaced `capture.output(e)` with `e$message` for clearer error messages. - Added error trace using `capture.output(e)` for improved debugging. (1d63010)
+
+### ♻️ Refactoring
+
+- **api-wrapper:** streamline error response structure (bb8c894)
+- **api-wrapper:** improve error handling and formatting (0d6f464)
+- **api:** rename `recText` to `recText_input` for improved clarity (cbebe66)
+- **api:** revert to original API wrapper and update startup logs (348d468)
+
+### Other changes
+
+- data sub-folders (442feee)
+- rmd (ef4e4f8)
+- reorg files and quefts (6772062)
+- simplify (b321362)
+- simplify (df8a180)
+- simplify (d3c6487)
+- edits (eaf8e31)
+- no print (9b1261f)
+- update tests (ec79c86)
+- speed (a6427ec)
+- edit (ef10117)
+- faster (f916ac1)
+- clean up (b4ce9c9)
+- update for new RF output (5830496)
+- use preproc RF (6a6df1d)
+- update api (b9a9adf)
+- preprocess RF (2bbf23d)
+- simplify (1bdb3a8)
+- use folders for input and output (71387d2)
+- use 'user' struct (c767cc9)
+- simplify (0db1871)
+- new RF model (9f3c376)
+- moved code from misc.R (3fef0c5)
+- only extract values if needed (1606852)
+- remove dplyr dependency (5bbb986)
+- remove plyr dependency (44a9697)
+- fix old api (30e7395)
+- : (4c6c1c4)
+- pass tests (5c58879)
+- new fertilizers passes tests (8d994d1)
+- process new fertilizers (e358fdd)
+- process new fertilizers (1918599)
+- better fertilizer table generation (1b375ec)
+- use 'message' and rename test scripts (442f4dc)
+- a little more (d1a4fc1)
+- split more (396091a)
+- split main file (05474a5)
+- isolating fertilzer fun (602f4f3)
+- better isolation of fertilizerFunc call (c755645)
+- minor (0380fc0)
+- reorganize (fd22880)
+- reorganzie (b9a7eb6)
+- sms (ee5fbd4)
+- shorter (24afc5e)
+- sms (ab0e949)
+- adding test data (f8c8078)
+- api (66b1d5e)
+- reorg to allow testing without api call (9f1fed6)
+- simple api (5fc54a2)
+- bug fixes (645c471)
+- ✨ **feat(docker): Improve network setup and standardize ports** (1aaf80c)
+- Update API endpoint to v2 in recommendation route (785ca4c)
+- Use consistent formatting by removing extra blank line. (fc68b00)
+- Update API endpoint to v3 in recommendation route (de263b7)
+- updates (10b75c6)
+- Updates (2826c4b)
