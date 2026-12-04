@@ -288,6 +288,25 @@ sudo systemctl start akilimo-api-beta
 sudo systemctl status akilimo-api-beta
 ```
 
+### Health check and automatic restart
+
+The units restart the service when it exits (`Restart=always`, no start limit). A service that is running but hung is not restarted by systemd, so a timer calls `GET /health` every minute and restarts the service after 3 failed checks in a row. It waits 180 s after a start, and does nothing while the service is stopped or starting. A restart is logged at priority err under the tag `akilimo-health`.
+
+```bash
+sudo cp systemd/akilimo-health@.service.example /etc/systemd/system/akilimo-health@.service
+sudo cp systemd/akilimo-health@.timer.example /etc/systemd/system/akilimo-health@.timer
+sudo nano /etc/systemd/system/akilimo-health@.service   # ExecStart: path to tools/watchdog.sh in this checkout
+
+sudo systemctl daemon-reload
+sudo systemctl enable --now akilimo-health@akilimo-api.timer
+sudo systemctl enable --now akilimo-health@akilimo-api-beta.timer   # beta, if it runs on this host
+
+# Watch it
+journalctl -t akilimo-health -f
+```
+
+To alert on outages, watch the journal for the tag `akilimo-health` at priority err, and check `GET /health` from outside the server.
+
 ### WeasyPrint PATH under systemd
 
 Systemd services run with a minimal `PATH` (`/usr/bin:/bin`) — it does **not** include the interactive-shell additions from `~/.bashrc` or `~/.profile`. This means that if WeasyPrint was installed with `pip install --user -r requirements.txt` by a different user, the service will not find it and every PDF request will fail with *"error in running command"*.

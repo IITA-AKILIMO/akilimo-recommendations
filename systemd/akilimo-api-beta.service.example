@@ -1,6 +1,8 @@
 [Unit]
 Description=AKILIMO R Recommendation Engine (beta)
 After=network.target
+# Never stop retrying: with the default limit (5 starts in 10 s) a few quick failures leave the unit refusing to start
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
@@ -14,8 +16,10 @@ Environment="PATH=/home/akilimo/.local/bin:/home/akilimo/.local/pipx/venvs:/usr/
 
 ExecStart=/home/akilimo/projects/akilimo-beta/start-akilimo.sh
 
-Restart=on-failure
+# always, not on-failure: a clean exit or plain SIGTERM must not leave the service down
+Restart=always
 RestartSec=5s
+TimeoutStartSec=120
 
 StandardOutput=journal
 StandardError=journal

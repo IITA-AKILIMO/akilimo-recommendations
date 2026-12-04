@@ -1,0 +1,10 @@
+[Unit]
+Description=AKILIMO health check for %i (restarts it when /health stops answering)
+
+[Service]
+Type=oneshot
+# Path to this checkout's tools/watchdog.sh (the script works for any service, so prod and beta can share one copy)
+# Runs as root because it restarts the service. One instance per service:
+# akilimo-health@akilimo-api, akilimo-health@akilimo-api-beta
+ExecStart=/bin/sh /home/akilimo/projects/new_akilimo/tools/watchdog.sh %i
+SyslogIdentifier=akilimo-health
