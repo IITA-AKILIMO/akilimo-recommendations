@@ -380,6 +380,10 @@ jobs:
         if: ${{ (!cancelled()) && steps.passed.outputs.cache-hit != 'true' }}
         run: Rscript tests/run_ci_test.R tests/test_pdc_units.R
 
+      - name: Test post-planting tillage advice
+        if: ${{ (!cancelled()) && steps.passed.outputs.cache-hit != 'true' }}
+        run: Rscript tests/run_ci_test.R tests/test_pp_units.R
+
       - name: Test recommendations against the saved baseline
         if: ${{ (!cancelled()) && steps.passed.outputs.cache-hit != 'true' }}
         run: |

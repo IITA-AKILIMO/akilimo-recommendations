@@ -63,8 +63,11 @@ getPPrecommendations <- function(areaHa, costLMO,
   #minimal required net revenue increase from fertilizer needed (taking into account risk attitude of user)
   ds$dNRmin <- ds$TC * min_nr_multiplier(riskAtt)
   # needs refinement. Use the cheapest solution of all are above threshold
-  ds <- ds[ds$CP | (ds$NR > ds$dNRmin),]
-  ds
+  # Always keep the top-ranked row and the baseline row: with no cassava price
+  # (rootUP = 0) every NR is <= 0, and an empty result made getPPrecText fail.
+  keep <- ds$CP | (ds$NR > ds$dNRmin)
+  keep[c(1L, cp_idx)] <- TRUE
+  ds[keep, ]
 }
 
 
