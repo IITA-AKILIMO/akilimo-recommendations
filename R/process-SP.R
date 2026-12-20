@@ -123,6 +123,17 @@ getSPrecText <- function(ds, country, lang, PD, HD) {
 SP_NO_LOCATION_DATA   <- "sp_no_location_data"    # no planting-window yield or soil data for this cell
 SP_DATES_OUT_OF_RANGE <- "sp_dates_out_of_range"  # PD/HD combination is outside the modelled window
 SP_MODEL_FAILED       <- "sp_model_failed"        # QUEFTS failed for every row
+SP_PLANTING_OUT_OF_SEASON <- "sp_planting_out_of_season"  # planting week has no data here; attr "weeks" lists the modelled ones
+
+# "6, 7, 8, 37, 38" -> "6-14, 37-44"
+format_week_ranges <- function(weeks) {
+	weeks <- sort(unique(as.integer(weeks)))
+	if (length(weeks) == 0) return("")
+	grp <- cumsum(c(1, diff(weeks) != 1))
+	paste(vapply(split(weeks, grp), function(w)
+		if (length(w) == 1) as.character(w) else paste0(min(w), "-", max(w)), character(1)),
+		collapse = ", ")
+}
 
 getSPrecommendations <- function(areaHa, country, lat, lon,
 			PD, HD, PD_window, HD_window, saleSF, nameSF, FCY, 
@@ -176,6 +187,13 @@ getSPrecommendations <- function(areaHa, country, lat, lon,
 
     ds$plw <- as.numeric(format(ds$PD, format = "%W")) + 1
     ds$haw <- round(as.numeric(ds$HD - ds$PD) / 7)
+
+    # The planting week of the current practice must be one the model has data for
+    # (e.g. Rwanda has two planting seasons only); report that, not a harvest-age error.
+    cp_plw <- as.numeric(format(as.Date(PD), format = "%W")) + 1
+    if (!(cp_plw %in% yld$plw)) {
+        return(structure(SP_PLANTING_OUT_OF_SEASON, weeks = sort(unique(yld$plw)), plw = cp_plw))
+    }
 
     ds <- merge(ds, yld)
 
@@ -271,6 +289,10 @@ process_SP <- function(
 			return(bad_request(sprintf(
 				"No scheduled planting data available for lat=%.3f, lon=%.3f in %s — fertilizer (FR) advice may still be available for this location",
 				lat, lon, country)))
+		} else if (is.character(res) && identical(res[1], SP_PLANTING_OUT_OF_SEASON)) {
+			return(bad_request(sprintf(
+				"Scheduled planting cannot be computed for a planting date of %s (week %d of the year) at lat=%.3f, lon=%.3f in %s — planting is modelled only in weeks %s",
+				PD, as.integer(attr(res, "plw")), lat, lon, country, format_week_ranges(attr(res, "weeks")))))
 		} else if (identical(res, SP_DATES_OUT_OF_RANGE)) {
 			return(bad_request(sprintf(
 				"Scheduled planting cannot be computed for PD=%s and HD=%s — the time from planting to harvest must be between %d and %d days",
