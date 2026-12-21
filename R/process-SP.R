@@ -290,9 +290,12 @@ process_SP <- function(
 				"No scheduled planting data available for lat=%.3f, lon=%.3f in %s — fertilizer (FR) advice may still be available for this location",
 				lat, lon, country)))
 		} else if (is.character(res) && identical(res[1], SP_PLANTING_OUT_OF_SEASON)) {
-			return(bad_request(sprintf(
-				"Scheduled planting cannot be computed for a planting date of %s (week %d of the year) at lat=%.3f, lon=%.3f in %s — planting is modelled only in weeks %s",
-				PD, as.integer(attr(res, "plw")), lat, lon, country, format_week_ranges(attr(res, "weeks")))))
+			# Valid request, but no modelled data for this planting week: a normal
+			# response with an explanatory text, like the other date messages above.
+			recText <- tr("sp_planting_out_of_season", lang,
+			              date = format_long_date(PD, lang),
+			              weeks = format_week_ranges(attr(res, "weeks")))
+			res <- NULL
 		} else if (identical(res, SP_DATES_OUT_OF_RANGE)) {
 			return(bad_request(sprintf(
 				"Scheduled planting cannot be computed for PD=%s and HD=%s — the time from planting to harvest must be between %d and %d days",

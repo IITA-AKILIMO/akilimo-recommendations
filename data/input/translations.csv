@@ -59,3 +59,4 @@ pp_cost_no_change,This will not change cost in comparison with your current prac
 pp_cost_change,This will {direction} cost by {amount}. Root production and net revenue will not change in comparison with your current practice.,Hii ita{direction} gharama kwa {amount}. Mavuno ya muhogo mbichi na jumla ya kipato havitabadilika ikilinganishwa na kanuni/mbinu zako za sasa za kilimo.,
 incr,increase,ongeza,
 decr,decrease,punguza,
+sp_planting_out_of_season,"AKILIMO cannot advise on scheduled planting for a planting date of {date} at your location, because planting is only modelled in weeks {weeks} of the year. Please choose a planting date within those weeks.","AKILIMO haiwezi kutoa ushauri wa upandaji wa ratiba kwa tarehe ya kupanda {date} katika eneo lako, kwa sababu upandaji unakadiriwa tu katika wiki {weeks} za mwaka. Tafadhali chagua tarehe ya kupanda ndani ya wiki hizo.",
